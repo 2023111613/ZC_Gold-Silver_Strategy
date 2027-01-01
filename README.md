@@ -5,7 +5,7 @@ Strategies for identifying buying and selling points...
 
 - 使用 Ubuntu 24.04 / Python 3.12，数据更新依赖见 `Strategy/requirements-update.txt`。
 - 每天北京时间 17:00 自动检查数据；相关代码推送到 main 时执行仅预检的自动测试；手动运行默认仅预检，不写入 CSV。
-- 检查交易日历、目标交易日、日期重复/缺口、OHLCV 字段和新数据有效性；任何品种失败会退出非零状态。通过后仅追加新日期，不覆盖已有历史记录。
+- 检查交易日历、目标交易日、日期重复/缺口、OHLCV 字段和新数据有效性；网络超时或连接失败进行最多三次尝试；任何品种仍失败会退出非零状态。通过后仅追加新日期，不覆盖已有历史记录。
 - `.github/workflows/daily_update.yml` 是 GitHub 实际执行的工作流；`Strategy/daily_update.yml` 是历史配置，不会自动运行。
 
 本地更新（在有权使用的数据目录中执行）：

@@ -2,7 +2,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+import requests
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -79,6 +80,27 @@ class UpdateTest(unittest.TestCase):
     def test_missing_anchor(self):
         with self.assertRaisesRegex(ValueError, "衔接"):
             self.candidate(quotes(DATES[1:]))
+
+    def test_network_retry_success(self):
+        fetch = Mock(side_effect=[requests.ReadTimeout("timeout"), quotes(DATES)])
+        with patch.object(updater.time, "sleep") as delay:
+            result = updater.retry_network(fetch)
+        self.assertEqual(fetch.call_count, 2)
+        delay.assert_called_once_with(2)
+        pd.testing.assert_frame_equal(result, quotes(DATES))
+
+    def test_network_retry_exhausted(self):
+        fetch = Mock(side_effect=requests.ReadTimeout("timeout"))
+        with patch.object(updater.time, "sleep"):
+            with self.assertRaises(requests.ReadTimeout):
+                updater.retry_network(fetch)
+        self.assertEqual(fetch.call_count, 3)
+
+    def test_no_retry_nontransient_error(self):
+        fetch = Mock(side_effect=ValueError("invalid data"))
+        with self.assertRaises(ValueError):
+            updater.retry_network(fetch)
+        self.assertEqual(fetch.call_count, 1)
 
     def test_calendar_coverage(self):
         with patch.object(updater.ak, "calendar_trade_date_hist_sina", return_value=pd.DataFrame({"trade_date": DATES[:2]})):

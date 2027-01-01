@@ -133,12 +133,24 @@ def fetch_index_data(wind_code: str, ak_code: str, max_retries: int = 3) -> pd.D
     return pd.DataFrame()
 
 
+def retry_network(call, attempts=3):
+    """Retry ordinary transient network errors with bounded backoff."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            if attempt == attempts:
+                raise
+            print(f"网络请求超时/连接失败，第 {attempt}/{attempts} 次；稍后重试: {type(exc).__name__}", flush=True)
+            time.sleep(2 ** attempt)
+
+
 def fetch_symbol(wind_code):
     ak_code = CODE_MAP[wind_code]
     if wind_code in FUTURES:
-        return ak.futures_main_sina(symbol=ak_code)
+        return retry_network(lambda: ak.futures_main_sina(symbol=ak_code))
     if wind_code == "Au9999.SGE":
-        return ak.spot_hist_sge(symbol=ak_code)
+        return retry_network(lambda: ak.spot_hist_sge(symbol=ak_code))
     return fetch_index_data(wind_code, ak_code)
 
 
@@ -190,7 +202,7 @@ def validate_new(df, symbol):
 
 def exchange_calendar(as_of):
     """Mainland trading date proxy; refuse to guess if coverage ends early."""
-    raw = ak.calendar_trade_date_hist_sina()
+    raw = retry_network(ak.calendar_trade_date_hist_sina)
     dates = pd.DatetimeIndex(pd.to_datetime(raw["trade_date"], errors="raise")).normalize()
     if dates.empty or dates.isna().any() or dates.has_duplicates or dates.max() < as_of:
         raise ValueError("交易日历缺失或覆盖不足；可用 --expected-date 指定已核实的交易日")
