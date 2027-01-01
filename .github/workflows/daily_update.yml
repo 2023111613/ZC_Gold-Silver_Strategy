@@ -39,7 +39,7 @@ jobs:
         run: python -m unittest discover -s Strategy/tests -v
       - name: Run update script
         env:
-          DRY_RUN: ${{ github.event_name == 'push' || vars.PUBLISH_MARKET_DATA != 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          DRY_RUN: ${{ vars.PUBLISH_MARKET_DATA == 'false' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           EXPECTED_DATE: ${{ inputs.expected_date }}
         run: |
           args=()
@@ -47,7 +47,7 @@ jobs:
           if [ -n "$EXPECTED_DATE" ]; then args+=(--expected-date "$EXPECTED_DATE"); fi
           python Strategy/update_data.py "${args[@]}"
       - name: Commit and push changes
-        if: vars.PUBLISH_MARKET_DATA == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+        if: vars.PUBLISH_MARKET_DATA != 'false' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
